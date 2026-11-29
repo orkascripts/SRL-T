@@ -67,6 +67,11 @@ Type responsible for handling login and managing cached TRSLoginPlayers.
 
     AllowDangerousWorlds: Boolean;
 
+    LoginBox: TBox;
+    WorldSwitcherBox: TBox;
+    WorldListBox: TBox;
+    WorldSwitcherCloseBox: TBox;
+
     {%codetools off}
     WhiteOCRFilter, YellowOCRFilter: TOCRColorFilter;
     {%codetools on}
@@ -186,19 +191,31 @@ function TRSLogin.FindText(Text: String): Boolean; overload;
 Internal TRSLogin method used to find a message on the TRSLogin interface.
 You probably will never to use this directly.
 *)
-function TRSLogin.FindText(text: String; out b: TBox): Boolean;
+function TRSLogin.FindText(area: TBox; text: String; out b: TBox): Boolean;
 begin
-  Result := (OCR.LocateText(Self.Bounds, text, RS_FONT_BOLD_12,  Self.WhiteOCRFilter, b) = 1) or
-            (OCR.LocateText(Self.Bounds, text, RS_FONT_BOLD_12,  Self.YellowOCRFilter, b) = 1) or
-            (OCR.LocateText(Self.Bounds, text, RS_FONT_PLAIN_12, Self.WhiteOCRFilter, b) = 1) or
-            (OCR.LocateText(Self.Bounds, text, RS_FONT_PLAIN_11, Self.WhiteOCRFilter, b) = 1);
+  Result := (OCR.LocateText(area, text, RS_FONT_BOLD_12,  Self.WhiteOCRFilter, b) = 1) or
+            (OCR.LocateText(area, text, RS_FONT_BOLD_12,  Self.YellowOCRFilter, b) = 1) or
+            (OCR.LocateText(area, text, RS_FONT_PLAIN_12, Self.WhiteOCRFilter, b) = 1) or
+            (OCR.LocateText(area, text, RS_FONT_PLAIN_11, Self.WhiteOCRFilter, b) = 1);
+end;
+
+function TRSLogin.FindText(area: TBox; text: String): Boolean; overload;
+var
+  b: TBox;
+begin
+  Result := Self.FindText(area, text, b);
+end;
+
+function TRSLogin.FindText(text: String; out b: TBox): Boolean; overload;
+begin
+  Result := Self.FindText(Self.Bounds, text, b);
 end;
 
 function TRSLogin.FindText(text: String): Boolean; overload;
 var
   b: TBox;
 begin
-  Result := Self.FindText(text, b);
+  Result := Self.FindText(Self.Bounds, text, b);
 end;
 
 (*
@@ -215,8 +232,8 @@ WriteLn Login.IsReady();
 *)
 function TRSLogin.IsReady(): Boolean;
 begin
-  Result := Self.FindText('Welcome') or
-            (Self.FindText('Login:') and Self.FindText('Password:'));
+  Result := Self.FindText(Self.LoginBox, 'Welcome') or
+            (Self.FindText(Self.LoginBox, 'Login:') and Self.FindText(Self.LoginBox, 'Password:'));
 end;
 
 (*
@@ -233,9 +250,10 @@ WriteLn Login.UsingLauncher();
 *)
 function TRSLogin.UsingLauncher(): Boolean;
 begin
-  Result := not Self.FindText('New User') and
-            not Self.FindText('Existing User') and not Self.FindText('Login:')
-            and not Self.FindText('Password:');
+  Result := not Self.FindText(Self.LoginBox, 'New User') and
+            not Self.FindText(Self.LoginBox, 'Existing User') and
+            not Self.FindText(Self.LoginBox, 'Login:') and
+            not Self.FindText(Self.LoginBox, 'Password:');
 end;
 
 (*
@@ -246,13 +264,18 @@ function TRSLogin.ClickText(Text: String): Boolean;
 Internal TRSLogin method used to find the specified **Text** on the TRSLogin interface and click it.
 You probably will never to use this directly.
 *)
-function TRSLogin.ClickText(text: String): Boolean;
+function TRSLogin.ClickText(area: TBox; text: String): Boolean;
 var
   b: TBox;
 begin
-  Result := FindText(text, b);
+  Result := Self.FindText(area, text, b);
   if Result then
     Mouse.Click(b, MOUSE_LEFT);
+end;
+
+function TRSLogin.ClickText(text: String): Boolean; overload;
+begin
+  Result := Self.ClickText(Self.Bounds, text);
 end;
 
 (*
@@ -267,7 +290,7 @@ function TRSLogin.ClickWorld(World: Int32): Boolean;
 var
   B: TBox;
 begin
-  Result := OCR.LocateText(Self.Bounds, ToString(World), RS_FONT_BOLD_12, TOCRColorFilter.Create([$000000]), B) = 1;
+  Result := OCR.LocateText(Self.WorldListBox, ToString(World), RS_FONT_BOLD_12, TOCRColorFilter.Create([$000000]), B) = 1;
 
   if Result then
   begin
@@ -296,8 +319,10 @@ WriteLn Login.IsOpen();
 ```
 *)
 function TRSLogin.IsOpen(): Boolean;
+var
+  b: TBox;
 begin
-  Result := Self.FindText('Click to switch');
+  Result := OCR.LocateText(Self.WorldSwitcherBox, 'World', RS_FONT_BOLD_12, Self.WhiteOCRFilter, b) = 1;
 end;
 
 (*
@@ -314,7 +339,8 @@ WriteLn Login.IsWorldSwitcherOpen();
 *)
 function TRSLogin.IsWorldSwitcherOpen(): Boolean;
 begin
-  Result := Self.FindText('Cancel');
+  Result := Self.FindText(Self.WorldSwitcherCloseBox, 'Confirm') or
+            Self.FindText(Self.WorldSwitcherCloseBox, 'Cancel');
 end;
 
 (*
@@ -331,8 +357,14 @@ if not Login.IsWorldSwitcherOpen() then
 ```
 *)
 function TRSLogin.OpenWorldSwitcher(): Boolean;
+var
+  b: TBox;
 begin
-  Result := ClickText('Click to switch') and WaitUntil(Self.IsWorldSwitcherOpen(), 500, 5000);
+  if OCR.LocateText(Self.WorldSwitcherBox, 'World', RS_FONT_BOLD_12, Self.WhiteOCRFilter, b) = 1 then
+  begin
+    Mouse.Click(b, MOUSE_LEFT);
+    Result := WaitUntil(Self.IsWorldSwitcherOpen(), 500, 5000);
+  end;
 end;
 
 (*
@@ -350,7 +382,12 @@ if Login.IsWorldSwitcherOpen() then
 *)
 function TRSLogin.CloseWorldSwitcher(): Boolean;
 begin
-  Result := Self.IsOpen() or (Self.ClickText('Cancel') and WaitUntil(Self.IsOpen(), 100, 1000));
+  if Self.IsOpen() then
+    Exit(True);
+
+  Result := (Self.ClickText(Self.WorldSwitcherCloseBox, 'Confirm') or
+             Self.ClickText(Self.WorldSwitcherCloseBox, 'Cancel')) and
+            WaitUntil(Self.IsOpen(), 100, 1000);
 end;
 
 (*
@@ -367,13 +404,16 @@ WriteLn Login.GetCurrentWorld();
 *)
 function TRSLogin.GetCurrentWorld(): Int32;
 var
-  B: TBox;
+  b: TBox;
 begin
-  if Self.CloseWorldSwitcher() and Self.FindText('Click to switch', B) then
+  if Self.CloseWorldSwitcher() and (OCR.LocateText(Self.WorldSwitcherBox, 'World', RS_FONT_BOLD_12, Self.WhiteOCRFilter, b) = 1) then
   begin
-    B.Y1 -= 25;
+    b.X1 := Self.WorldSwitcherBox.X1;
+    b.X2 := Self.WorldSwitcherBox.X2;
+    b.Y1 := Max(Self.WorldSwitcherBox.Y1, b.Y1 - 2);
+    b.Y2 := Min(Self.WorldSwitcherBox.Y2, b.Y2 + 2);
 
-    Result := OCR.RecognizeNumber(B, TOCRColorFilter.Create([$FFFFFF]), RS_FONT_BOLD_12);
+    Result := OCR.RecognizeNumber(b, Self.WhiteOCRFilter, RS_FONT_BOLD_12);
   end;
 end;
 
@@ -402,7 +442,7 @@ begin
     begin
       if Self.ClickWorld(World) then
       begin
-        Result := Self.GetCurrentWorld() = World;
+        Result := WaitUntil(Self.IsOpen(), 100, 2000) and (Self.GetCurrentWorld() = World);
         Exit;
       end;
 
@@ -426,17 +466,17 @@ var
   Dialog: String;
 begin
   for Dialog in LOGIN_DIALOGS do
-    if Self.ClickText(' ' + Dialog + ' ') then
+    if Self.ClickText(Self.LoginBox, ' ' + Dialog + ' ') then
       Exit(True);
 
   for Dialog in LOGIN_DIALOGS_DANGEROUS do
     case Self.AllowDangerousWorlds of
       True:
-        if Self.ClickText(' ' + Dialog + ' ') then
+        if Self.ClickText(Self.LoginBox, ' ' + Dialog + ' ') then
           Exit(True);
 
       False:
-        if Self.FindText(' ' + Dialog + ' ') then
+        if Self.FindText(Self.LoginBox, ' ' + Dialog + ' ') then
           Self.Fatal('Not allowed to login to dangerous worlds (' + ToString(Self.GetCurrentWorld()) + ')');
     end;
 end;
@@ -460,13 +500,13 @@ function TRSLogin.EnterField(Field, Details: String): Boolean;
 var
   B: TBox;
 begin
-  if Self.FindText(Details + ' ') then
+  if Self.FindText(Self.LoginBox, Details + ' ') then
     Exit(True);
 
-  if Self.FindText(Field, B) then
+  if Self.FindText(Self.LoginBox, Field, B) then
   begin
     B.X1 := B.X2;
-    B.X2 := B.X1 + 250;
+    B.X2 := Min(B.X1 + 250, Self.LoginBox.X2);
 
     // Move caret
     while not WaitUntil(SRL.CountColor($00FFFF, B) > 15, 100, SRL.TruncatedGauss(800, 1600)) do
@@ -508,7 +548,7 @@ begin
   Result := LOGIN_MESSAGE_NONE;
 
   for i := 0 to High(LOGIN_MESSAGES) do
-    if Self.FindText(LOGIN_MESSAGES[i]) then
+    if Self.FindText(Self.LoginBox, LOGIN_MESSAGES[i]) then
     begin
       Result := LOGIN_MESSAGES[i];
 
@@ -670,7 +710,7 @@ var
 begin
   if launcher then
   begin
-    SRL.FindColors(tpa, CTS0(591881, 12), Self.Bounds);
+    SRL.FindColors(tpa, CTS0(591881, 12), Self.LoginBox);
 
     if tpa = [] then
       Exit;
@@ -682,8 +722,7 @@ begin
       Exit;
     tpa := atpa[0];
 
-    b := tpa.Bounds();
-    b.Y2 -= 18;
+    b := tpa.Bounds().Expand(-4);
     Mouse.Click(b, MOUSE_LEFT, True);
     Exit(True);
   end;
@@ -1012,6 +1051,8 @@ begin
     Exit;
 
   inherited;
+
+  Bitmap.DrawBoxes([Self.LoginBox, Self.WorldSwitcherBox], $00FFFF);
 end;
 
 (*
@@ -1053,6 +1094,11 @@ begin
   alignment.MaxHeight := 0;
 
   Self.SetupAlignment(alignment);
+
+  Self.LoginBox              := Box(Self.Bounds.X1 + 214, Self.Bounds.Y1 + 183, Self.Bounds.X1 + 549, Self.Bounds.Y1 + 358); // Strictly inside opaque stone panel
+  Self.WorldSwitcherBox      := Box(Self.Bounds.X1 + 10,  Self.Bounds.Y2 - 52,  Self.Bounds.X1 + 120, Self.Bounds.Y2 - 8);   // Strictly inside opaque bottom-left world button
+  Self.WorldListBox          := Box(Self.Bounds.X1,       Self.Bounds.Y1 + 30,  Self.Bounds.X2,       Self.Bounds.Y2 - 46);  // World switcher rows (excludes top bar & footer)
+  Self.WorldSwitcherCloseBox := Box(Self.Bounds.X2 - 70,  Self.Bounds.Y1,       Self.Bounds.X2,       Self.Bounds.Y1 + 25);  // Top-right Confirm/Cancel button
 end;
 
 (*
