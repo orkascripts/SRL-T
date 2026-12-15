@@ -1138,7 +1138,7 @@ begin
     if attempt = (attempts - 1) then
     begin
       angle := Minimap.GetCompassAngle() + Random(-50, 50);
-      Minimap.SetCompassAngle(angle, 10);
+      Minimap.SetCompassAngleEx(angle, 10);
     end;
   end;
 end;
@@ -1214,7 +1214,7 @@ begin
         Continue;
       end;
 
-      Minimap.SetCompassAngle(Minimap.GetCompassAngle(), 50);
+      Minimap.SetCompassAngleEx(Minimap.GetCompassAngle() + Random(-50, 50), 10);
     end;
   end;
 end;
