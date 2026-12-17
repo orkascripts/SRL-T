@@ -109,7 +109,7 @@ begin
     begin
       x := getInt(0) * 0.8;
       y := getInt(1) * 0.8;
-      Result := Self.Size = [x, y, getInt(2) / 40];
+      Result := Self.Size = [x, y, getInt(2) / 128];
     end;
 end;
 
