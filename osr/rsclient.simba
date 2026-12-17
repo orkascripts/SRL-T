@@ -179,6 +179,13 @@ begin
     3555653, 922425: Result := ERSClientMode.RESIZABLE_MODERN;
     2896180, 790059: Result := ERSClientMode.RESIZABLE_CLASSIC;
   end;
+
+  if Result = ERSClientMode.UNKNOWN then
+    case GetColor(width-7, height-30) of
+      3884362, 1054012: Result := ERSClientMode.FIXED;
+      3685955, 922425:  Result := ERSClientMode.RESIZABLE_MODERN;
+      4344915, 1185860: Result := ERSClientMode.RESIZABLE_CLASSIC;
+    end;
   
   if update then
   begin

@@ -295,9 +295,7 @@ begin
       Mouse.Click(MOUSE_LEFT)
     else if not ChooseOption.Select('Use') then
       Exit(False);
-  end
-  else
-    Mouse.Click(Self.GetSlotBox(selected), MOUSE_LEFT);
+  end;
 
   Result := skipConfirmation or WaitUntil(Self.GetSelectedSlot() = slot, 50, SRL.TruncatedGauss(1000, 2000));
 end;
